@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+    <title>Train Playable - World Explorer</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@700;900&display=swap');
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #2980b9; 
+            font-family: 'Fredoka One', cursive;
+            touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        #top-right-ui {
+            position: absolute; top: 20px; right: 20px; display: flex;
+            flex-direction: column; gap: 10px; pointer-events: none; z-index: 10;
+        }
+
+        .pill-badge {
+            background: #1a252f; color: white; padding: 8px 15px; border-radius: 20px;
+            font-size: 20px; display: flex; align-items: center; justify-content: flex-end;
+            gap: 10px; border: 2px solid #34495e; box-shadow: 0 4px 6px rgba(0,0,0,0.3); min-width: 80px;
+        }
+
+        .icon-coin { color: #f1c40f; text-shadow: 1px 1px 0 #d35400; font-size: 24px; }
+
+        #progress-wrapper {
+            position: absolute; top: 25px; left: 50%; transform: translateX(-50%); width: 200px;
+            background: rgba(0,0,0,0.6); border: 3px solid white; border-radius: 20px;
+            padding: 4px; z-index: 10; pointer-events: none; box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+
+        #progress-fill {
+            height: 18px; background: #2ecc71; border-radius: 14px; width: 0%;
+            transition: width 0.3s ease, background-color 0.3s ease;
+        }
+
+        #progress-text {
+            position: absolute; width: 100%; text-align: center; top: -22px; left: 0;
+            color: white; font-size: 14px; -webkit-text-stroke: 1px black;
+        }
+
+        #train-bubble {
+            position: absolute; background: #e74c3c; color: white; padding: 5px 15px;
+            border-radius: 25px; font-size: 18px; border: 3px solid white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.4); transform: translate(-50%, -50%); 
+            pointer-events: none; z-index: 15; white-space: nowrap; display: none; 
+        }
+
+        .city-label {
+            position: absolute; background: #7f8c8d; color: white; padding: 6px 12px;
+            border-radius: 8px; font-size: 16px; border: 2px solid white;
+            transform: translate(-50%, -50%); pointer-events: none; z-index: 12;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3); text-transform: uppercase;
+        }
+
+        .city-ui-container {
+            position: absolute; transform: translate(-50%, -100%); pointer-events: auto;
+            z-index: 12; display: flex; flex-direction: column; align-items: center; gap: 5px;
+        }
+
+        .city-name-badge {
+            background: #1e3799; color: white; padding: 6px 12px; border-radius: 8px;
+            font-size: 16px; border: 2px solid white; box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+            text-transform: uppercase; white-space: nowrap; pointer-events: none;
+        }
+
+        .city-upgrade-btn {
+            background: #4CAF50; color: white; border: 2px solid white; border-radius: 10px;
+            padding: 5px 10px; font-family: 'Fredoka One', cursive; font-size: 14px;
+            cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.3); transition: transform 0.1s;
+        }
+
+        .city-upgrade-btn:active { transform: scale(0.9); }
+        .city-upgrade-btn.disabled { background: #95a5a6; cursor: not-allowed; }
+
+        #tutorial {
+            position: absolute; bottom: 12%; left: 50%; transform: translateX(-50%);
+            font-size: 36px; color: white; -webkit-text-stroke: 2px black; font-weight: 900;
+            pointer-events: none; z-index: 20; text-align: center; animation: pulse 1.5s infinite;
+            white-space: nowrap; transition: opacity 0.2s;
+        }
+
+        .hand-icon { font-size: 50px; display: block; margin-top: 5px; -webkit-text-stroke: 0; filter: drop-shadow(0px 4px 2px rgba(0,0,0,0.5)); }
+
+        @keyframes pulse { 0% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.05); } 100% { transform: translateX(-50%) scale(1); } }
+
+        .modal {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
+            background: transparent; z-index: 30; display: none; flex-direction: column; gap: 15px;
+            text-align: center; opacity: 0; transition: all 0.3s ease; pointer-events: auto;
+            width: 90%; max-width: 400px;
+        }
+        .modal.active { display: flex; opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+        .modal-inner {
+            background: white; padding: 25px 30px; border-radius: 20px; border: 4px solid #48dbfb;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4); text-align: center; display: flex; flex-direction: column;
+            width: 100%;
+        }
+
+        .modal-title { color: #2980b9; margin: 0 0 10px 0; font-size: 26px; display: flex; align-items: center; justify-content: center; gap: 10px; text-transform: uppercase; }
+        .modal-subtitle { color: #2c3e50; font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 16px; margin-bottom: 20px; margin-top: 0; }
+
+        .route-btn {
+            font-family: 'Fredoka One', cursive; color: white; padding: 15px 30px; width: 100%; margin-bottom: 15px;
+            border-radius: 12px; font-size: 18px; cursor: pointer; text-transform: uppercase; transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        .btn-blue { background: #3498db; border: 2px solid white; box-shadow: 0 6px 0 #2980b9, 0 8px 15px rgba(0,0,0,0.2); }
+        .btn-blue:active { box-shadow: 0 0px 0 #2980b9; transform: translateY(6px); }
+        .btn-gray { background: #7f8c8d; border: 2px solid white; box-shadow: 0 6px 0 #636e72, 0 8px 15px rgba(0,0,0,0.2); margin-bottom: 0; }
+        .btn-gray:active { box-shadow: 0 0px 0 #636e72; transform: translateY(6px); }
+
+        #shop-modal .modal-inner { border-color: #FF5722; }
+        #shop-modal h2 { color: #FF5722; margin: 0 0 15px 0; font-size: 24px; }
+        .shop-btn { padding: 12px 15px; font-size: 16px; font-family: 'Fredoka One', cursive; border: none; border-radius: 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; background: #f0f0f0; margin-bottom: 8px;}
+        .shop-btn:active { transform: scale(0.95); }
+        .shop-btn.affordable { background: #4CAF50; color: white; }
+        .shop-btn.maxed { background: #9e9e9e; color: white; cursor: not-allowed; }
+        .cost-badge { background: rgba(0,0,0,0.2); padding: 5px 10px; border-radius: 10px; }
+        .close-btn { background: #FF5722; color: white; justify-content: center; margin-top: 10px; padding: 15px;}
+
+        #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 28px; color: white; z-index: 50; text-shadow: 2px 2px 0 #000; }
+
+        .floating-text {
+            position: absolute; font-size: 28px; font-weight: 900; color: white; -webkit-text-stroke: 1px black;
+            pointer-events: none; z-index: 100; transform: translate(-50%, -50%); filter: drop-shadow(0px 3px 3px rgba(0,0,0,0.5));
+        }
+
+        .touch-ripple {
+            position: absolute; border: 3px solid rgba(255,255,255,0.8); border-radius: 50%; pointer-events: none;
+            transform: translate(-50%, -50%) scale(0); animation: rippleAnim 0.4s ease-out forwards; z-index: 9999;
+        }
+
+        @keyframes rippleAnim { to { transform: translate(-50%, -50%) scale(4); opacity: 0; border-width: 0px; } }
+
+        /* Оптимізація для мобільних пристроїв */
+        @media (max-width: 600px) {
+            #top-right-ui { top: 15px; right: 15px; }
+            .pill-badge { font-size: 16px; padding: 6px 12px; }
+            .icon-coin { font-size: 18px; }
+            
+            #progress-wrapper { width: 140px; top: 20px; }
+            #progress-text { font-size: 11px; top: -18px; }
+            #progress-fill { height: 14px; }
+            
+            #tutorial { font-size: 24px; bottom: 8%; }
+            .hand-icon { font-size: 40px; }
+
+            .modal-inner { padding: 20px 20px; border-width: 3px; }
+            .modal-title { font-size: 22px; }
+            .modal-subtitle { font-size: 14px; }
+            .route-btn { font-size: 15px; padding: 12px 20px; }
+            
+            #shop-modal h2 { font-size: 20px; }
+            .shop-btn { font-size: 14px; padding: 10px 12px; }
+            .cost-badge { padding: 4px 8px; font-size: 12px; }
+
+            .city-name-badge { font-size: 13px; padding: 4px 8px; }
+            .city-upgrade-btn { font-size: 11px; padding: 4px 8px; }
+            #train-bubble { font-size: 14px; padding: 4px 10px; }
+            .floating-text { font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loading">Будуємо світ...</div>
+    <div id="tutorial">НАТИСНИ ЩОБ ЇХАТИ<br><span class="hand-icon">👇</span></div>
+    <div id="train-bubble">🧍 <span id="bubble-count">0/10</span></div>
+    <div id="city-labels-container"></div>
+    
+    <div id="progress-wrapper">
+        <div id="progress-text">ЗАПОВНЕНІСТЬ</div>
+        <div id="progress-fill"></div>
+    </div>
+
+    <div id="top-right-ui">
+        <div class="pill-badge"><span id="ui-coins">0</span> <span class="icon-coin">🪙</span></div>
+    </div>
+
+    <div id="junction-modal" class="modal">
+        <div class="modal-inner" id="junction-buttons-container"></div>
+    </div>
+
+    <div id="shop-modal" class="modal">
+        <div class="modal-inner">
+            <h2>🔧 ДЕПО ПРОКАЧКИ</h2>
+            <button class="shop-btn" id="btn-wagon" onpointerdown="buyUpgrade('wagon', event)">
+                <span>Додати вагон</span> <span class="cost-badge" id="cost-wagon">50</span>
+            </button>
+            <button class="shop-btn" id="btn-speed" onpointerdown="buyUpgrade('speed', event)">
+                <span>Швидкість потягу</span> <span class="cost-badge" id="cost-speed">30</span>
+            </button>
+            <button class="shop-btn" id="btn-capacity" onpointerdown="buyUpgrade('capacity', event)">
+                <span>Місця у вагонах</span> <span class="cost-badge" id="cost-capacity">40</span>
+            </button>
+            <button class="shop-btn close-btn" onpointerdown="closeShop(event)">В ДОРОГУ 🚂</button>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+
+        window.gameState = {
+            coins: 0,
+            trainPassengers: [],
+            wagonCount: 2,
+            maxWagons: 5,
+            capacityPerWagon: 5,
+            trainSpeedBase: 4.5, 
+            costs: { wagon: 50, speed: 30, capacity: 40 }
+        };
+
+        const getMaxCapacity = () => window.gameState.wagonCount * window.gameState.capacityPerWagon;
+
+        window.updatePlatformsScale = () => {
+            const scaleZ = (window.gameState.wagonCount * 6) / 12;
+            locations.forEach(loc => {
+                if (loc.platformGroup) {
+                    loc.platformGroup.children.forEach(child => {
+                        if (child.name === 'platformBase' || child.name === 'depotPart') {
+                            child.scale.set(1, 1, scaleZ);
+                        }
+                    });
+                }
+            });
+        };
+
+        window.updateUI = () => {
+            document.getElementById('ui-coins').innerText = window.gameState.coins;
+            document.getElementById('bubble-count').innerText = `${window.gameState.trainPassengers.length}/${getMaxCapacity()}`;
+            
+            let fillPct = (window.gameState.trainPassengers.length / getMaxCapacity()) * 100;
+            const pFill = document.getElementById('progress-fill');
+            pFill.style.width = `${fillPct}%`;
+            pFill.style.backgroundColor = fillPct >= 100 ? '#e74c3c' : '#2ecc71';
+
+            updateShopButton('wagon', window.gameState.costs.wagon, window.gameState.wagonCount >= window.gameState.maxWagons);
+            updateShopButton('speed', window.gameState.costs.speed, window.gameState.trainSpeedBase >= 7.0);
+            updateShopButton('capacity', window.gameState.costs.capacity, false);
+
+            locations.forEach(loc => {
+                if (loc.type === 'city' && loc.ui) {
+                    const cost = loc.level === 0 ? 50 : loc.level * 100;
+                    if (loc.level >= loc.maxLevel) {
+                        loc.ui.btn.innerText = 'МАКС ЛВЛ';
+                        loc.ui.btn.className = 'city-upgrade-btn disabled';
+                    } else {
+                        loc.ui.btn.innerText = `ПРОКАЧАТИ ${cost} 🪙`;
+                        loc.ui.btn.className = window.gameState.coins >= cost ? 'city-upgrade-btn' : 'city-upgrade-btn disabled';
+                    }
+                    loc.ui.name.innerText = `${loc.name} (ЛВЛ ${loc.level})`;
+                }
+            });
+        };
+
+        function updateShopButton(id, cost, isMaxed) {
+            const btn = document.getElementById(`btn-${id}`);
+            const badge = document.getElementById(`cost-${id}`);
+            if (isMaxed) {
+                btn.className = 'shop-btn maxed'; badge.innerText = 'MAX';
+            } else {
+                badge.innerText = `${cost} 🪙`;
+                btn.className = window.gameState.coins >= cost ? 'shop-btn affordable' : 'shop-btn';
+            }
+        }
+
+        window.buyUpgrade = (type, event) => {
+            if (event) event.stopPropagation();
+            const cost = window.gameState.costs[type];
+            if (window.gameState.coins >= cost) {
+                window.gameState.coins -= cost;
+                if (type === 'wagon') { 
+                    window.gameState.wagonCount++; 
+                    window.gameState.costs.wagon += 50; 
+                    window.updatePlatformsScale();
+                    buildTrain(); 
+                }
+                if (type === 'speed') { window.gameState.trainSpeedBase += 0.5; window.gameState.costs.speed += 20; }
+                if (type === 'capacity') { window.gameState.capacityPerWagon += 2; window.gameState.costs.capacity += 30; }
+                window.updateUI();
+                try { navigator.vibrate(50); } catch(e){}
+            }
+        };
+
+        window.upgradeCity = (locName, event) => {
+            if (event) event.stopPropagation();
+            const loc = locations.find(l => l.name === locName);
+            if (!loc || loc.level >= loc.maxLevel) return;
+            
+            const cost = loc.level === 0 ? 50 : loc.level * 100;
+            if (window.gameState.coins >= cost) {
+                window.gameState.coins -= cost;
+                loc.level++;
+                buildCityDecorations(loc);
+                window.updateUI();
+                try { navigator.vibrate(50); } catch(e){}
+            }
+        };
+
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x3498db, 0.0015); 
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1500);
+        camera.position.set(0, 100, 100); 
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5)); 
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+        dirLight.position.set(100, 200, -100);
+        dirLight.castShadow = true;
+        dirLight.shadow.camera.top = 300; dirLight.shadow.camera.bottom = -300;
+        dirLight.shadow.camera.left = -300; dirLight.shadow.camera.right = 300;
+        dirLight.shadow.mapSize.width = 2048; dirLight.shadow.mapSize.height = 2048;
+        scene.add(dirLight);
+
+        const curves = {
+            'europe': new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, 0, 80),
+                new THREE.Vector3(30, 0, 80),
+                new THREE.Vector3(80, 0, 0),
+                new THREE.Vector3(0, 0, -80),
+                new THREE.Vector3(-80, 0, 0),
+                new THREE.Vector3(-30, 0, 80),
+                new THREE.Vector3(0, 0, 80)
+            ], false, 'chordal', 0.5),
+
+            'euro_to_asia': new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, 0, 80),
+                new THREE.Vector3(30, 0, 80),
+                new THREE.Vector3(150, 0, 40),
+                new THREE.Vector3(280, 0, -40),
+                new THREE.Vector3(430, 0, -80),
+                new THREE.Vector3(400, 0, -80)
+            ], false, 'chordal', 0.5),
+
+            'asia': new THREE.CatmullRomCurve3([
+                new THREE.Vector3(400, 0, -80),
+                new THREE.Vector3(370, 0, -80),
+                new THREE.Vector3(320, 0, 0),
+                new THREE.Vector3(400, 0, 80),
+                new THREE.Vector3(480, 0, 0),
+                new THREE.Vector3(430, 0, -80),
+                new THREE.Vector3(400, 0, -80)
+            ], false, 'chordal', 0.5),
+
+            'asia_to_euro': new THREE.CatmullRomCurve3([
+                new THREE.Vector3(400, 0, -80),
+                new THREE.Vector3(370, 0, -80),
+                new THREE.Vector3(250, 0, -120),
+                new THREE.Vector3(120, 0, -40),
+                new THREE.Vector3(-30, 0, 80),
+                new THREE.Vector3(0, 0, 80)
+            ], false, 'chordal', 0.5),
+
+            'euro_to_america': new THREE.CatmullRomCurve3([
+                new THREE.Vector3(0, 0, 80),
+                new THREE.Vector3(30, 0, 80),
+                new THREE.Vector3(80, 0, 160),
+                new THREE.Vector3(-150, 0, 160),
+                new THREE.Vector3(-300, 0, 0),
+                new THREE.Vector3(-430, 0, -80),
+                new THREE.Vector3(-400, 0, -80)
+            ], false, 'chordal', 0.5),
+
+            'america': new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-400, 0, -80),
+                new THREE.Vector3(-370, 0, -80),
+                new THREE.Vector3(-320, 0, 0),
+                new THREE.Vector3(-400, 0, 80),
+                new THREE.Vector3(-480, 0, 0),
+                new THREE.Vector3(-430, 0, -80),
+                new THREE.Vector3(-400, 0, -80)
+            ], false, 'chordal', 0.5),
+
+            'america_to_euro': new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-400, 0, -80),
+                new THREE.Vector3(-370, 0, -80),
+                new THREE.Vector3(-250, 0, -120),
+                new THREE.Vector3(-120, 0, -40),
+                new THREE.Vector3(-30, 0, 80),
+                new THREE.Vector3(0, 0, 80)
+            ], false, 'chordal', 0.5)
+        };
+
+        let currentRouteId = 'europe';
+        let currentCurve = curves[currentRouteId];
+        let previousCurve = currentCurve;
+        let trainT = 0.38; 
+        const wagonWorldGap = 6.0; 
+        let isMoving = false;
+        let wagons = [];
+        let activeAnimations = [];
+        let smokeParticles = [];
+        let floatingTexts = [];
+        let trackPoints = [];
+
+        let treesData = [];
+        let lakesData = [];
+
+        const locations = [
+            { curveId: 'europe', u: 0.4, type: 'city', name: 'КИЇВ', level: 1, maxLevel: 3, waitingPassengers: [], isProcessing: false, locked: false, color: 0x3498db },
+            { curveId: 'europe', u: 0.65, type: 'city', name: 'ЛОНДОН', level: 1, maxLevel: 3, waitingPassengers: [], isProcessing: false, locked: false, color: 0xe74c3c },
+            { curveId: 'europe', u: 0.85, type: 'depot', name: 'ДЕПО ЄВРОПА', isProcessing: false, locked: false, color: 0x7f8c8d },
+            { curveId: 'asia', u: 0.4, type: 'city', name: 'ТОКІО', level: 0, maxLevel: 3, waitingPassengers: [], isProcessing: false, locked: false, color: 0x9b59b6 },
+            { curveId: 'asia', u: 0.65, type: 'city', name: 'СЕУЛ', level: 0, maxLevel: 3, waitingPassengers: [], isProcessing: false, locked: false, color: 0x2ecc71 },
+            { curveId: 'america', u: 0.4, type: 'city', name: 'НЬЮ-ЙОРК', level: 0, maxLevel: 3, waitingPassengers: [], isProcessing: false, locked: false, color: 0xf1c40f },
+            { curveId: 'america', u: 0.65, type: 'city', name: 'ТОРОНТО', level: 0, maxLevel: 3, waitingPassengers: [], isProcessing: false, locked: false, color: 0xe67e22 }
+        ];
+
+        const clock = new THREE.Clock();
+        const loadedAssets = { locomotive: null, carriage: null, passengers: [] };
+        
+        const geoBoxUnit = new THREE.BoxGeometry(1, 1, 1);
+        const geoSleeper = new THREE.BoxGeometry(1.8, 0.1, 0.5);
+        const geoPillar = new THREE.CylinderGeometry(0.5, 0.8, 4);
+        const geoTreeLeaves = new THREE.ConeGeometry(3, 8, 5);
+        const geoTreeTrunk = new THREE.CylinderGeometry(0.5, 0.5, 3);
+        const geoPavement = new THREE.BoxGeometry(15, 0.1, 25);
+        const geoBaseCity = new THREE.BoxGeometry(4, 0.6, 12);
+        const geoSmoke = new THREE.SphereGeometry(0.7, 8, 8);
+        const geoTunnelWall = new THREE.BoxGeometry(1.5, 8, 12);
+        const geoTunnelRoof = new THREE.BoxGeometry(10.5, 1.5, 12);
+        const geoLake = new THREE.CylinderGeometry(1, 1, 0.2, 12);
+        
+        const matSleeper = new THREE.MeshStandardMaterial({color: 0x8e44ad});
+        const matPillar = new THREE.MeshStandardMaterial({color: 0xbdc3c7});
+        const matTree = new THREE.MeshStandardMaterial({color: 0x27ae60, flatShading: true});
+        const matTrunk = new THREE.MeshStandardMaterial({color: 0x5c4033});
+        const matPavement = new THREE.MeshStandardMaterial({ color: 0xbdc3c7 });
+        const matBuildingDef = new THREE.MeshStandardMaterial({ color: 0xecf0f1 });
+        const matBaseCity = new THREE.MeshStandardMaterial({ color: 0x95a5a6 });
+        const matVIP = new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.2, metalness: 0.8 });
+        const matSmoke = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const matTunnel = new THREE.MeshStandardMaterial({ color: 0x34495e });
+        const matLake = new THREE.MeshStandardMaterial({ color: 0x3498db, roughness: 0.1, metalness: 0.1 });
+        
+        let waterPlane;
+        
+        const MAX_TREES = 1500;
+        const treeLeavesInstanced = new THREE.InstancedMesh(geoTreeLeaves, matTree, MAX_TREES);
+        const treeTrunkInstanced = new THREE.InstancedMesh(geoTreeTrunk, matTrunk, MAX_TREES);
+        treeLeavesInstanced.castShadow = true; treeLeavesInstanced.receiveShadow = true;
+        treeTrunkInstanced.castShadow = true; treeTrunkInstanced.receiveShadow = true;
+        
+        const MAX_LAKES = 50;
+        const lakesInstanced = new THREE.InstancedMesh(geoLake, matLake, MAX_LAKES);
+        lakesInstanced.receiveShadow = true;
+
+        let globalTreeIdx = 0;
+        let globalLakeIdx = 0;
+
+        const hiddenMatrix = new THREE.Matrix4().makeTranslation(0, -1000, 0);
+
+        function clearNatureAround(pos, radius) {
+            let updatedTrees = false;
+            let updatedLakes = false;
+            const radSq = radius * radius;
+            
+            for (let i = 0; i < treesData.length; i++) {
+                const t = treesData[i];
+                if (!t.cleared && (t.x - pos.x) ** 2 + (t.z - pos.z) ** 2 < radSq) {
+                    treeTrunkInstanced.setMatrixAt(t.id, hiddenMatrix);
+                    treeLeavesInstanced.setMatrixAt(t.id, hiddenMatrix);
+                    t.cleared = true;
+                    updatedTrees = true;
+                }
+            }
+            
+            for (let i = 0; i < lakesData.length; i++) {
+                const l = lakesData[i];
+                if (!l.cleared && (l.x - pos.x) ** 2 + (l.z - pos.z) ** 2 < radSq) {
+                    lakesInstanced.setMatrixAt(l.id, hiddenMatrix);
+                    l.cleared = true;
+                    updatedLakes = true;
+                }
+            }
+            
+            if (updatedTrees) {
+                treeTrunkInstanced.instanceMatrix.needsUpdate = true;
+                treeLeavesInstanced.instanceMatrix.needsUpdate = true;
+            }
+            if (updatedLakes) {
+                lakesInstanced.instanceMatrix.needsUpdate = true;
+            }
+        }
+
+        function spawnSinglePassenger(loc) {
+            if (!loadedAssets.passengers || loadedAssets.passengers.length === 0) {
+                loadedAssets.passengers = [new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.6, 4, 8), new THREE.MeshStandardMaterial({color: 0xf1c40f}))];
+            }
+            const p = loadedAssets.passengers[Math.floor(Math.random() * loadedAssets.passengers.length)].clone();
+            const isVIP = Math.random() < 0.05; 
+            p.userData = { isVIP: isVIP };
+            
+            if (isVIP) p.traverse(child => { if (child.isMesh) child.material = matVIP; });
+
+            loc.platformGroup.add(p);
+            
+            const currentPlatformLen = window.gameState.wagonCount * 6;
+            const pSpreadZ = currentPlatformLen - 2;
+            p.position.set((Math.random() - 0.5) * 2, 0.6, (Math.random() - 0.5) * pSpreadZ);
+            
+            scene.attach(p);
+            try { p.lookAt(curves[loc.curveId].getPointAt(loc.u)); } catch(e){}
+            loc.waitingPassengers.push(p);
+        }
+
+        const loadingManager = new THREE.LoadingManager();
+        const textureLoader = new THREE.TextureLoader(loadingManager);
+        const fbxLoader = new FBXLoader(loadingManager);
+
+        const mainTexture = textureLoader.load('Main_texture.png'); mainTexture.colorSpace = THREE.SRGBColorSpace;
+        const grassTexture = textureLoader.load('Grass.png'); grassTexture.colorSpace = THREE.SRGBColorSpace; 
+        grassTexture.wrapS = grassTexture.wrapT = THREE.RepeatWrapping; grassTexture.repeat.set(100, 100); 
+
+        const mainMat = new THREE.MeshStandardMaterial({ map: mainTexture, roughness: 0.6 });
+        const grassMat = new THREE.MeshStandardMaterial({ map: grassTexture, roughness: 0.8 });
+
+        fbxLoader.load('models.fbx', (object) => {
+            object.scale.set(0.01, 0.01, 0.01); 
+            object.traverse((child) => {
+                if (child.isMesh) {
+                    child.castShadow = true; child.receiveShadow = true;
+                    if (child.name === 'Plane') child.visible = false; 
+                    else {
+                        child.material = mainMat;
+                        if (child.name === 'Locomotive_EU') loadedAssets.locomotive = child;
+                        else if (child.name === 'Carriage_EU') loadedAssets.carriage = child;
+                        else if (child.name.startsWith('G_Character_')) loadedAssets.passengers.push(child);
+                    }
+                }
+            });
+            setupWorld();
+        }, undefined, () => setupWorld());
+
+        loadingManager.onLoad = () => {
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('train-bubble').style.display = 'block';
+            
+            locations.forEach(loc => {
+                if (loc.type === 'city' && loc.level > 0) {
+                    for(let i=0; i<3; i++) spawnSinglePassenger(loc);
+                }
+            });
+            window.updateUI();
+        };
+
+        function isNearTrack(x, z, safeDist) {
+            const sqDist = safeDist * safeDist;
+            for(let i = 0; i < trackPoints.length; i++) {
+                const dx = trackPoints[i].x - x;
+                const dz = trackPoints[i].z - z;
+                if (dx*dx + dz*dz < sqDist) return true;
+            }
+            return false;
+        }
+
+        function createVisualTrack(curve) {
+            const trackGeo = new THREE.TubeGeometry(curve, 200, 0.2, 6, false);
+            const mesh = new THREE.Mesh(trackGeo, new THREE.MeshStandardMaterial({ color: 0x7f8c8d }));
+            mesh.position.y = 0.05; scene.add(mesh);
+
+            const len = curve.getLength();
+            const numSleepers = Math.floor(len / 1.5);
+            for(let i = 0; i <= numSleepers; i++) {
+                const u = i / numSleepers;
+                const pt = curve.getPointAt(u);
+                const tan = curve.getTangentAt(u);
+                const sleeper = new THREE.Mesh(geoSleeper, matSleeper); 
+                sleeper.position.copy(pt); sleeper.position.y = 0.1;
+                sleeper.lookAt(pt.clone().add(tan));
+                scene.add(sleeper);
+
+                if (Math.abs(pt.x) > 130 && Math.abs(pt.x) < 270 && i % 10 === 0) {
+                    const pillar = new THREE.Mesh(geoPillar, matPillar);
+                    pillar.position.copy(pt); pillar.position.y = -1.5;
+                    scene.add(pillar);
+                }
+            }
+        }
+
+        function generateNature(cx, cz, radius) {
+            const innerSq = (radius - 10) * (radius - 10);
+            const dummy = new THREE.Object3D();
+
+            for(let i = 0; i < 6; i++) {
+                let dx = (Math.random() - 0.5) * radius * 1.3;
+                let dz = (Math.random() - 0.5) * radius * 1.3;
+                if (dx*dx + dz*dz > innerSq) continue;
+                if (isNearTrack(cx + dx, cz + dz, 20)) continue; 
+
+                if (globalLakeIdx < MAX_LAKES) {
+                    dummy.position.set(cx + dx, -0.9, cz + dz);
+                    const scaleX = 8 + Math.random() * 12;
+                    const scaleZ = 8 + Math.random() * 12;
+                    dummy.scale.set(scaleX, 1, scaleZ);
+                    dummy.rotation.y = Math.random() * Math.PI;
+                    dummy.updateMatrix();
+                    lakesInstanced.setMatrixAt(globalLakeIdx, dummy.matrix);
+                    lakesData.push({ id: globalLakeIdx, x: cx + dx, z: cz + dz, cleared: false });
+                    globalLakeIdx++;
+                }
+            }
+
+            for(let i = 0; i < 400; i++) {
+                let dx = (Math.random() - 0.5) * radius * 1.7;
+                let dz = (Math.random() - 0.5) * radius * 1.7;
+                if (dx*dx + dz*dz > innerSq) continue;
+                if (isNearTrack(cx + dx, cz + dz, 12)) continue; 
+
+                if (globalTreeIdx < MAX_TREES) {
+                    const scale = 0.7 + Math.random() * 0.6;
+                    const rotY = Math.random() * Math.PI;
+
+                    dummy.position.set(cx + dx, 1.5 * scale, cz + dz);
+                    dummy.scale.set(scale, scale, scale);
+                    dummy.rotation.set(0, rotY, 0);
+                    dummy.updateMatrix();
+                    treeTrunkInstanced.setMatrixAt(globalTreeIdx, dummy.matrix);
+
+                    dummy.position.set(cx + dx, 6 * scale, cz + dz);
+                    dummy.updateMatrix();
+                    treeLeavesInstanced.setMatrixAt(globalTreeIdx, dummy.matrix);
+
+                    treesData.push({ id: globalTreeIdx, x: cx + dx, z: cz + dz, cleared: false });
+                    globalTreeIdx++;
+                }
+            }
+        }
+
+        function buildCityDecorations(loc) {
+            if (loc.decorGroup) {
+                loc.decorGroup.clear();
+                loc.platformGroup.remove(loc.decorGroup);
+            }
+            const decorGroup = new THREE.Group();
+            
+            const pavementWidth = 10 + (loc.level * 6);
+            const pavement = new THREE.Mesh(geoPavement, matPavement);
+            pavement.scale.set(pavementWidth / 15, 1, 1);
+            pavement.position.set(4 + pavementWidth / 2, -0.2, 0); 
+            pavement.receiveShadow = true; 
+            decorGroup.add(pavement);
+
+            if (loc.level > 0) {
+                if (!loc.cityMat) loc.cityMat = new THREE.MeshStandardMaterial({ color: loc.color });
+                if (!loc.buildingsData) loc.buildingsData = [];
+
+                const targetBuildings = loc.level * 4; 
+
+                while(loc.buildingsData.length < targetBuildings) {
+                    const i = loc.buildingsData.length;
+                    const row = Math.floor(i / 4); 
+                    const col = i % 4; 
+
+                    const w = 3 + Math.random() * 3; 
+                    const h = (loc.level * 4) + Math.random() * (loc.level * 3); 
+                    const d = 3 + Math.random() * 2; 
+                    
+                    const stepZ = 5; 
+                    const startZ = -10; 
+                    
+                    const bx = 8 + (row * 5) + Math.random() * 1.5; 
+                    const bz = startZ + (col * stepZ) + (stepZ / 2) + (Math.random() - 0.5) * 1.5; 
+                    
+                    loc.buildingsData.push({ w, h, d, bx, bz, isColor: Math.random() > 0.5 });
+                }
+
+                loc.buildingsData.forEach(b => {
+                    const building = new THREE.Mesh(geoBoxUnit, b.isColor ? loc.cityMat : matBuildingDef);
+                    building.scale.set(b.w, b.h, b.d);
+                    building.position.set(b.bx, b.h/2, b.bz);
+                    building.castShadow = true; 
+                    building.receiveShadow = true;
+                    decorGroup.add(building);
+                });
+            }
+            loc.decorGroup = decorGroup;
+            loc.platformGroup.add(decorGroup);
+
+            clearNatureAround(loc.platformGroup.position, 15 + (loc.level * 6));
+        }
+
+        function setupWorld() {
+            Object.values(curves).forEach(c => trackPoints.push(...c.getSpacedPoints(150)));
+
+            waterPlane = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshBasicMaterial({ color: 0x2980b9 }));
+            waterPlane.rotation.x = -Math.PI / 2; waterPlane.position.y = -2; scene.add(waterPlane);
+
+            const islandGeo = new THREE.CylinderGeometry(140, 140, 2, 64);
+            [0, 400, -400].forEach(x => {
+                const m = new THREE.Mesh(islandGeo, grassMat);
+                m.position.set(x, -1, 0); m.receiveShadow = true; scene.add(m);
+            });
+
+            scene.add(treeLeavesInstanced);
+            scene.add(treeTrunkInstanced);
+            scene.add(lakesInstanced);
+
+            generateNature(0, 0, 130); generateNature(400, 0, 130); generateNature(-400, 0, 130);
+
+            treeLeavesInstanced.count = globalTreeIdx;
+            treeTrunkInstanced.count = globalTreeIdx;
+            lakesInstanced.count = globalLakeIdx;
+
+            Object.values(curves).forEach(createVisualTrack);
+
+            const labelsContainer = document.getElementById('city-labels-container');
+            
+            locations.forEach((loc) => {
+                loc.lastSpawnTime = 0;
+                const cObj = curves[loc.curveId];
+                const pg = new THREE.Group();
+                let offsetDist = 0;
+
+                if (loc.type === 'depot') {
+                    offsetDist = 0;
+                    
+                    const leftWall = new THREE.Mesh(geoTunnelWall, matTunnel);
+                    leftWall.name = 'depotPart';
+                    leftWall.position.set(-4.5, 4, 0);
+                    leftWall.castShadow = true; leftWall.receiveShadow = true;
+                    
+                    const rightWall = new THREE.Mesh(geoTunnelWall, matTunnel);
+                    rightWall.name = 'depotPart';
+                    rightWall.position.set(4.5, 4, 0);
+                    rightWall.castShadow = true; rightWall.receiveShadow = true;
+                    
+                    const roof = new THREE.Mesh(geoTunnelRoof, matTunnel);
+                    roof.name = 'depotPart';
+                    roof.position.set(0, 8.75, 0);
+                    roof.castShadow = true; roof.receiveShadow = true;
+                    
+                    pg.add(leftWall, rightWall, roof);
+                } else {
+                    offsetDist = 3.5;
+                    const base = new THREE.Mesh(geoBaseCity, matBaseCity);
+                    base.name = 'platformBase';
+                    base.position.y = 0.3; base.castShadow = true; base.receiveShadow = true; 
+                    pg.add(base);
+                }
+                
+                const pt = cObj.getPointAt(loc.u);
+                const tan = cObj.getTangentAt(loc.u);
+                const offsetDir = new THREE.Vector3().crossVectors(new THREE.Vector3(0,1,0), tan).normalize();
+                
+                pg.position.copy(pt).add(offsetDir.multiplyScalar(offsetDist)); 
+                pg.lookAt(pg.position.clone().add(tan)); 
+                
+                scene.add(pg); loc.platformGroup = pg;
+
+                if (loc.type === 'city') {
+                    buildCityDecorations(loc); 
+
+                    const labelContainer = document.createElement('div');
+                    labelContainer.className = 'city-ui-container';
+                    
+                    const nameBadge = document.createElement('div');
+                    nameBadge.className = 'city-name-badge';
+                    
+                    const upgradeBtn = document.createElement('button');
+                    upgradeBtn.onpointerdown = (e) => window.upgradeCity(loc.name, e);
+                    
+                    labelContainer.appendChild(nameBadge);
+                    labelContainer.appendChild(upgradeBtn);
+                    labelsContainer.appendChild(labelContainer);
+                    
+                    loc.ui = { container: labelContainer, name: nameBadge, btn: upgradeBtn };
+                } else if (loc.type === 'depot') {
+                    clearNatureAround(loc.platformGroup.position, 22);
+
+                    const labelDiv = document.createElement('div');
+                    labelDiv.className = 'city-label'; labelDiv.innerText = loc.name;
+                    labelsContainer.appendChild(labelDiv); loc.labelElement = labelDiv;
+                }
+            });
+            window.updatePlatformsScale();
+            window.buildTrain();
+        }
+
+        window.buildTrain = () => {
+            wagons.forEach(w => scene.remove(w.wrapper));
+            wagons = [];
+            if (!loadedAssets.locomotive) loadedAssets.locomotive = new THREE.Mesh(new THREE.BoxGeometry(2, 2.5, 5), new THREE.MeshStandardMaterial({color: 0xe74c3c}));
+            if (!loadedAssets.carriage) loadedAssets.carriage = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 4.5), new THREE.MeshStandardMaterial({color: 0x3498db}));
+
+            for (let i = 0; i < window.gameState.wagonCount; i++) {
+                const wrapper = new THREE.Group();
+                let mesh = (i === 0 || i === window.gameState.wagonCount - 1) ? loadedAssets.locomotive.clone() : loadedAssets.carriage.clone();
+                if (i === window.gameState.wagonCount - 1) mesh.rotation.y = Math.PI;
+                wrapper.add(mesh); scene.add(wrapper);
+                wagons.push({ wrapper, model: mesh, bounce: 0 });
+            }
+        }
+
+        function getTrainPosAndTan(tOffset) {
+            let t = trainT - tOffset;
+            if (t >= 0 && t <= 1) return { p: currentCurve.getPointAt(t), tan: currentCurve.getTangentAt(t) };
+            const distBehind = (-t) * currentCurve.getLength();
+            let prevT = 1.0 - (distBehind / previousCurve.getLength());
+            return { p: previousCurve.getPointAt(Math.max(prevT, 0)), tan: previousCurve.getTangentAt(Math.max(prevT, 0)) };
+        }
+
+        const jModal = document.getElementById('junction-modal');
+        const sModal = document.getElementById('shop-modal');
+
+        window.showJunctions = () => {
+            const inner = document.getElementById('junction-buttons-container');
+            inner.innerHTML = '<h2 class="modal-title">🔀 РОЗВИЛКА</h2><p class="modal-subtitle">Оберіть напрямок:</p>';
+            
+            let options = [];
+            if (currentRouteId === 'europe' || currentRouteId === 'asia_to_euro' || currentRouteId === 'america_to_euro') {
+                options = [{id:'europe',t:'ПО КОЛУ (ЄВРОПА)',c:'btn-blue'},{id:'euro_to_asia',t:'МІСТ В АЗІЮ',c:'btn-gray'},{id:'euro_to_america',t:'МІСТ В АМЕРИКУ',c:'btn-gray'}];
+            } else if (currentRouteId === 'euro_to_asia' || currentRouteId === 'asia') {
+                options = [{id:'asia',t:'ПО КОЛУ (АЗІЯ)',c:'btn-blue'},{id:'asia_to_euro',t:'ПОВЕРНУТИСЬ В ЄВРОПУ',c:'btn-gray'}];
+            } else {
+                options = [{id:'america',t:'ПО КОЛУ (АМЕРИКА)',c:'btn-blue'},{id:'america_to_euro',t:'ПОВЕРНУТИСЬ В ЄВРОПУ',c:'btn-gray'}];
+            }
+
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = `route-btn ${opt.c}`; btn.innerText = opt.t;
+                btn.addEventListener('pointerdown', (e) => window.chooseRoute(opt.id, e));
+                inner.appendChild(btn);
+            });
+            jModal.classList.add('active');
+            try { navigator.vibrate(50); } catch(e){}
+        }
+
+        window.chooseRoute = (routeId, event) => {
+            if (event) event.stopPropagation();
+            previousCurve = currentCurve; currentRouteId = routeId; currentCurve = curves[routeId];
+            trainT = 0; jModal.classList.remove('active'); isMoving = true;
+        }
+
+        window.closeShop = (event) => {
+            if (event) event.stopPropagation();
+            sModal.classList.remove('active');
+            locations.forEach(l => { if(l.type === 'depot') { l.isProcessing = false; l.locked = true; } });
+        }
+
+        function createTouchRipple(x, y) {
+            const ripple = document.createElement('div');
+            ripple.className = 'touch-ripple';
+            ripple.style.left = x + 'px'; ripple.style.top = y + 'px';
+            document.body.appendChild(ripple);
+            setTimeout(() => ripple.remove(), 400);
+        }
+
+        document.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('.modal') || e.target.closest('#top-right-ui') || e.target.closest('.city-ui-container')) return;
+            if (jModal.classList.contains('active') || sModal.classList.contains('active')) return;
+            isMoving = true;
+            createTouchRipple(e.clientX, e.clientY);
+        });
+        document.addEventListener('pointerup', () => isMoving = false);
+        document.addEventListener('pointercancel', () => isMoving = false);
+
+        let lastDropTime = 0, lastBoardTime = 0, lastSmokeTime = 0;
+        const tutElement = document.getElementById('tutorial');
+        const trainBubble = document.getElementById('train-bubble');
+        
+        const _projMat = new THREE.Matrix4();
+        const _tmpVec3 = new THREE.Vector3();
+        const _camTarget = new THREE.Vector3();
+        const _fwd = new THREE.Vector3();
+        const _rgt = new THREE.Vector3();
+
+        const currentCamOffset = new THREE.Vector3(35, 40, 35);
+        const targetCamOffsetIn = new THREE.Vector3(25, 30, 25);
+        const targetCamOffsetOut = new THREE.Vector3(45, 60, 45);
+
+        function createFloatingText(amount, pos3D, color) {
+            const el = document.createElement('div');
+            el.className = 'floating-text'; el.innerText = amount; el.style.color = color;
+            document.body.appendChild(el);
+            floatingTexts.push({ el: el, pos: pos3D.clone(), life: 1.0 });
+        }
+
+        function processStationLogic(activeStation, time) {
+            if (activeStation.type === 'depot' && !sModal.classList.contains('active')) {
+                activeStation.isProcessing = false; activeStation.locked = true; return;
+            }
+            if (activeStation.type !== 'city') return;
+
+            if (activeStation.dropQueue.length > 0) {
+                if (time - lastDropTime > 0.3) {
+                    let pData = activeStation.dropQueue.shift();
+                    window.gameState.trainPassengers.splice(window.gameState.trainPassengers.indexOf(pData), 1);
+                    
+                    let reward = pData.isVIP ? 50 : 15;
+                    window.gameState.coins += reward; window.updateUI();
+
+                    if (loadedAssets.passengers.length > 0) {
+                        const pMesh = loadedAssets.passengers[0].clone();
+                        if (pData.isVIP) pMesh.traverse(c => { if (c.isMesh) c.material = matVIP; });
+                        
+                        let rem = window.gameState.trainPassengers.length;
+                        let wIdx = Math.floor(rem / window.gameState.capacityPerWagon);
+                        if (wIdx >= wagons.length) wIdx = wagons.length - 1;
+
+                        const doorPos = wagons[wIdx].wrapper.position.clone(); 
+                        doorPos.y = 0.6;
+
+                        const dropPos = activeStation.platformGroup.position.clone();
+                        _fwd.set(0,0,1).applyQuaternion(activeStation.platformGroup.quaternion);
+                        _rgt.set(1,0,0).applyQuaternion(activeStation.platformGroup.quaternion);
+                        
+                        const currentPlatformLen = window.gameState.wagonCount * 6;
+                        const pSpreadZ = currentPlatformLen - 2;
+
+                        dropPos.add(_rgt.multiplyScalar(6 + Math.random() * 6)); 
+                        dropPos.add(_fwd.multiplyScalar((Math.random() - 0.5) * pSpreadZ)); 
+                        dropPos.y = 0.6;
+                        
+                        activeAnimations.push({ mesh: pMesh, start: doorPos, end: dropPos, progress: 0, isB: false, onC: (m)=>scene.remove(m) });
+                        scene.add(pMesh);
+                        
+                        let textPos = dropPos.clone(); textPos.y += 2;
+                        createFloatingText(`+${reward} 🪙`, textPos, pData.isVIP ? '#ffd700' : '#2ecc71');
+                    }
+                    
+                    try { navigator.vibrate(30); } catch(e){}
+                    lastDropTime = time;
+                }
+            } else if (activeStation.boardQueue.length > 0) {
+                let pending = activeAnimations.filter(a => a.isB).length;
+                let totalAssumed = window.gameState.trainPassengers.length + pending;
+                
+                if (totalAssumed < getMaxCapacity()) {
+                    if (time - lastBoardTime > 0.3) {
+                        let pMesh = activeStation.boardQueue.shift();
+                        activeStation.waitingPassengers.splice(activeStation.waitingPassengers.indexOf(pMesh), 1);
+                        
+                        let wIdx = Math.floor(totalAssumed / window.gameState.capacityPerWagon);
+                        if (wIdx >= wagons.length) wIdx = wagons.length - 1;
+
+                        const doorPos = wagons[wIdx].wrapper.position.clone(); 
+                        doorPos.y = 0.6;
+
+                        activeAnimations.push({ 
+                            mesh: pMesh, start: pMesh.position.clone(), end: doorPos, progress: 0, isB: true, wagonIdx: wIdx,
+                            onC: (m, anim)=>{
+                                scene.remove(m); 
+                                window.gameState.trainPassengers.push({ sourceStation: activeStation.name, isVIP: m.userData.isVIP }); 
+                                window.updateUI();
+                                if (wagons[anim.wagonIdx]) wagons[anim.wagonIdx].bounce = 1.0;
+                            }
+                        });
+                        lastBoardTime = time;
+                    }
+                } else activeStation.boardQueue = [];
+            } else if (activeAnimations.length === 0) {
+                activeStation.isProcessing = false; activeStation.locked = true; 
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.1); 
+            const time = clock.getElapsedTime();
+            let forceStop = false;
+
+            if (waterPlane) waterPlane.position.y = -2 + Math.sin(time * 2) * 0.3;
+
+            locations.forEach(loc => {
+                if (loc.type === 'city' && loc.level > 0) {
+                    if (time - loc.lastSpawnTime > 2.0 && loc.waitingPassengers.length < 10) {
+                        spawnSinglePassenger(loc);
+                        loc.lastSpawnTime = time;
+                    }
+                }
+            });
+
+            locations.forEach(loc => {
+                const el = loc.ui ? loc.ui.container : loc.labelElement;
+                if (el) {
+                    _tmpVec3.copy(loc.platformGroup.position);
+                    _tmpVec3.y += loc.type === 'depot' ? 14 : 10; 
+                    _tmpVec3.project(camera);
+                    if (_tmpVec3.z < 1) { 
+                        el.style.left = `${(_tmpVec3.x * 0.5 + 0.5) * window.innerWidth}px`; 
+                        el.style.top = `${(_tmpVec3.y * -0.5 + 0.5) * window.innerHeight}px`;
+                        el.style.display = loc.ui ? 'flex' : 'block';
+                    } else el.style.display = 'none'; 
+                }
+            });
+
+            if (trainT >= 1.0) {
+                forceStop = true; isMoving = false; trainT = 1.0;
+                if (!jModal.classList.contains('active')) window.showJunctions();
+            }
+
+            locations.forEach(loc => {
+                if (currentRouteId === loc.curveId) {
+                    const trainCenterOffsetU = ((window.gameState.wagonCount - 1) * wagonWorldGap / 2) / currentCurve.getLength();
+                    let trainCenterU = trainT - trainCenterOffsetU;
+
+                    let diff = Math.abs(trainCenterU - loc.u);
+                    if (diff <= 0.012 && !loc.locked && !loc.isProcessing) {
+                        loc.isProcessing = true;
+                        if (loc.type === 'city') {
+                            loc.dropQueue = window.gameState.trainPassengers.filter(p => p.sourceStation !== loc.name);
+                            loc.boardQueue = [...loc.waitingPassengers]; 
+                        } else {
+                            sModal.classList.add('active'); window.updateUI();
+                        }
+                    }
+                    if (diff > 0.08) loc.locked = false;
+                }
+            });
+
+            let activeStation = locations.find(l => l.isProcessing);
+            if (activeStation) {
+                forceStop = true;
+                processStationLogic(activeStation, time);
+            }
+
+            if (isMoving && !forceStop && !jModal.classList.contains('active')) {
+                trainT += (window.gameState.trainSpeedBase / currentCurve.getLength()) * (dt * 5);
+                
+                if (time - lastSmokeTime > 0.1 && wagons.length > 0) {
+                    lastSmokeTime = time;
+                    let smoke = new THREE.Mesh(geoSmoke, matSmoke);
+                    smoke.position.copy(wagons[0].wrapper.position);
+                    smoke.position.y += 3;
+                    scene.add(smoke);
+                    smokeParticles.push({ mesh: smoke, life: 1.0 });
+                }
+            }
+
+            for (let i = smokeParticles.length - 1; i >= 0; i--) {
+                let sp = smokeParticles[i];
+                sp.life -= dt * 1.2;
+                if (sp.life <= 0) {
+                    scene.remove(sp.mesh); smokeParticles.splice(i, 1);
+                } else {
+                    sp.mesh.position.y += dt * 3;
+                    sp.mesh.scale.setScalar(sp.life);
+                }
+            }
+
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                let ft = floatingTexts[i];
+                ft.life -= dt * 0.8;
+                if (ft.life <= 0) {
+                    ft.el.remove(); floatingTexts.splice(i, 1);
+                } else {
+                    ft.pos.y += dt * 4;
+                    _tmpVec3.copy(ft.pos).project(camera);
+                    if (_tmpVec3.z < 1) {
+                        ft.el.style.left = `${(_tmpVec3.x * 0.5 + 0.5) * window.innerWidth}px`;
+                        ft.el.style.top = `${(_tmpVec3.y * -0.5 + 0.5) * window.innerHeight}px`;
+                        ft.el.style.opacity = ft.life;
+                    } else ft.el.style.display = 'none';
+                }
+            }
+
+            tutElement.style.opacity = (jModal.classList.contains('active') || sModal.classList.contains('active') || forceStop || isMoving) ? '0' : '1';
+
+            if (wagons.length > 0) {
+                for (let i = 0; i < wagons.length; i++) {
+                    const w = wagons[i];
+                    const tOffset = (i * wagonWorldGap) / currentCurve.getLength();
+                    const pt = getTrainPosAndTan(tOffset);
+                    
+                    w.wrapper.position.copy(pt.p);
+                    _tmpVec3.copy(pt.p).add(pt.tan);
+                    w.wrapper.lookAt(_tmpVec3);
+                    
+                    let targetWiggle = 0;
+                    if (isMoving && !forceStop) {
+                        const phase = (i % 2 === 0) ? 1 : -1;
+                        targetWiggle = Math.sin(time * 12) * 0.0349 * phase;
+                    }
+                    w.model.rotation.z += (targetWiggle - w.model.rotation.z) * 8 * dt;
+
+                    if (w.bounce > 0) {
+                        w.bounce -= dt * 4;
+                        const bs = 1 + Math.sin(w.bounce * Math.PI) * 0.15;
+                        w.model.scale.setScalar(Math.max(1, bs));
+                    } else {
+                        w.model.scale.setScalar(1);
+                    }
+                }
+
+                currentCamOffset.lerp((isMoving && !forceStop) ? targetCamOffsetOut : targetCamOffsetIn, dt * 2);
+                _tmpVec3.copy(wagons[0].wrapper.position);
+                _camTarget.copy(_tmpVec3).add(currentCamOffset);
+                camera.position.lerp(_camTarget, 4 * dt);
+                camera.lookAt(_tmpVec3);
+
+                _tmpVec3.y += 4; 
+                _tmpVec3.project(camera);
+                trainBubble.style.left = `${(_tmpVec3.x * 0.5 + 0.5) * window.innerWidth}px`; 
+                trainBubble.style.top = `${(_tmpVec3.y * -0.5 + 0.5) * window.innerHeight}px`; 
+            }
+
+            for (let i = activeAnimations.length - 1; i >= 0; i--) {
+                let a = activeAnimations[i];
+                a.progress += dt * 2.0; 
+                if (a.progress >= 1) { 
+                    a.onC(a.mesh, a); activeAnimations.splice(i, 1); 
+                } else {
+                    a.mesh.position.lerpVectors(a.start, a.end, a.progress);
+                    const bob = Math.sin(a.progress * Math.PI * 6) * 0.2;
+                    if (!a.isB) {
+                        let s = 1 + bob;
+                        if (a.progress > 0.8) s *= (1 - a.progress) / 0.2;
+                        a.mesh.scale.setScalar(Math.max(0, s));
+                    } else {
+                        a.mesh.scale.setScalar(1 + bob);
+                    }
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
